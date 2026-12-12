@@ -19,7 +19,7 @@ const DNS_TIMEOUT: Duration = Duration::from_secs(3);
 const CACHE_TTL: Duration = Duration::from_secs(30);
 const CACHE_CAP: usize = 256;
 const FORWARDED_HEADER: &str = "x-forwarded-for";
-const INDEX_HTML: &str = include_str!("../index.html");
+const INDEX_HTML: &str = include_str!("../public/index.html");
 
 type DnsCache = Mutex<HashMap<String, (Ipv4Addr, Instant)>>;
 
