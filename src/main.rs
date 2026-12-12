@@ -1,4 +1,12 @@
-use axum::{Json, Router, extract::RawQuery, http::HeaderMap, response::Html, routing::get};
+use axum::{
+    Json, Router,
+    body::Body,
+    extract::RawQuery,
+    http::{HeaderMap, StatusCode, Uri, header},
+    response::{IntoResponse, Response},
+    routing::get,
+};
+use rust_embed::RustEmbed;
 use serde::Serialize;
 use serde_json::Value;
 use std::{
@@ -19,7 +27,6 @@ const DNS_TIMEOUT: Duration = Duration::from_secs(3);
 const CACHE_TTL: Duration = Duration::from_secs(30);
 const CACHE_CAP: usize = 256;
 const FORWARDED_HEADER: &str = "x-forwarded-for";
-const INDEX_HTML: &str = include_str!("../public/index.html");
 
 type DnsCache = Mutex<HashMap<String, (Ipv4Addr, Instant)>>;
 
@@ -70,9 +77,43 @@ async fn main() -> std::io::Result<()> {
     let port = std::env::var("PORT").unwrap_or_else(|_| "3000".to_string());
     let listener = TcpListener::bind(format!("0.0.0.0:{port}")).await?;
     let app = Router::new()
-        .route("/", get(|| async { Html(INDEX_HTML) }))
-        .route("/api/steam", get(handler));
+        .route("/api/steam", get(handler))
+        .fallback(static_file);
     axum::serve(listener, app).await
+}
+
+#[derive(RustEmbed)]
+#[folder = "public/"]
+struct Assets;
+
+async fn static_file(uri: Uri) -> Response {
+    let path = match uri.path().trim_start_matches('/') {
+        "" => "index.html",
+        p => p,
+    };
+    match Assets::get(path) {
+        Some(file) => {
+            let mime = file.metadata.mimetype();
+            let cache = if path == "index.html" {
+                "no-cache"
+            } else {
+                "public, max-age=86400"
+            };
+            let body = match file.data {
+                Cow::Borrowed(b) => Body::from(b),
+                Cow::Owned(v) => Body::from(v),
+            };
+            (
+                [
+                    (header::CONTENT_TYPE, mime),
+                    (header::CACHE_CONTROL, cache),
+                ],
+                body,
+            )
+                .into_response()
+        }
+        None => StatusCode::NOT_FOUND.into_response(),
+    }
 }
 
 async fn handler(RawQuery(raw): RawQuery, headers: HeaderMap) -> Json<Value> {

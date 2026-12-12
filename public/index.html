@@ -160,6 +160,10 @@
       background: var(--ok)
     }
 
+    .pill.warn {
+      background: #b7791f
+    }
+
     .pill.err {
       background: var(--err)
     }
@@ -323,17 +327,20 @@
 
     .server {
       display: flex;
-      gap: 20px;
-      align-items: center;
+      gap: 22px;
+      align-items: stretch;
       margin-top: 44px;
-      padding-top: 28px;
-      border-top: 1px solid var(--line)
+      padding: 18px;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 12px
     }
 
     .map-wrap {
-      width: 180px;
-      height: 101px;
-      flex: 0 0 180px;
+      width: 240px;
+      flex: 0 0 240px;
+      aspect-ratio: 16/9;
+      align-self: flex-start;
       border-radius: 8px;
       overflow: hidden;
       background: #333
@@ -344,27 +351,93 @@
       height: 100%;
       object-fit: cover;
       display: block;
-      opacity: 0
+      opacity: 0;
+      transition: opacity .2s
     }
 
     .map.loaded {
       opacity: 1
     }
 
+    .map.icon {
+      object-fit: contain;
+      padding: 18px
+    }
+
+    .server-body {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 14px
+    }
+
     .server-name {
-      font-size: 20px;
-      margin-bottom: 6px;
+      font-size: 22px;
+      line-height: 1.25;
       word-break: break-word
     }
 
-    .server-sub {
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 8px
+    }
+
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 10px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
       color: var(--muted);
+      font-size: 13px
+    }
+
+    .players-top {
+      display: flex;
+      justify-content: space-between;
+      color: var(--muted);
+      font-size: 13px;
+      margin-bottom: 6px
+    }
+
+    .bar {
+      height: 6px;
+      border-radius: 999px;
+      background: var(--line);
+      overflow: hidden
+    }
+
+    .bar-fill {
+      height: 100%;
+      width: 0;
+      border-radius: inherit;
+      background: var(--ok);
+      transition: width .4s
+    }
+
+    .bar-fill.full {
+      background: var(--err)
+    }
+
+    .meta {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 6px 16px;
+      margin: 0;
       font-size: 14px
     }
 
-    .server-sub span+span::before {
-      content: "·";
-      margin: 0 8px
+    .meta dt {
+      color: var(--muted)
+    }
+
+    .meta dd {
+      margin: 0;
+      word-break: break-all
     }
 
     .actions {
@@ -512,7 +585,7 @@
 
 <body>
   <main class="wrap">
-    <h1 id="title">Connecting to your server</h1>
+    <h1 id="title" data-i18n="title">Connecting to your server</h1>
     <div>
       <span id="badge" class="pill"><i class="bi bi-hourglass-split"></i><span>Starting</span></span>
       <span class="lead" id="subtitle">Reading the link you opened.</span>
@@ -522,18 +595,18 @@
       <div class="node pending" id="n1">
         <div class="badge-icon"><i class="bi bi-person-fill"></i><span class="status"><i
               class="bi bi-circle"></i></span></div>
-        <div class="name">You</div>
-        <div class="role">Browser</div>
-        <div class="state">Waiting</div>
+        <div class="name" data-i18n="you">You</div>
+        <div class="role" data-i18n="browser">Browser</div>
+        <div class="state" data-i18n="st_pending">Waiting</div>
         <div class="target" id="t1">—</div>
       </div>
       <div class="link" id="l1"></div>
       <div class="node pending" id="n2">
         <div class="badge-icon"><i class="bi bi-globe2"></i><span class="status"><i class="bi bi-circle"></i></span>
         </div>
-        <div class="name">DNS</div>
-        <div class="role">Name lookup</div>
-        <div class="state">Waiting</div>
+        <div class="name" data-i18n="dns">DNS</div>
+        <div class="role" data-i18n="lookup">Name lookup</div>
+        <div class="state" data-i18n="st_pending">Waiting</div>
         <div class="target" id="t2">—</div>
         <div class="target reason" id="r2"></div>
       </div>
@@ -541,9 +614,9 @@
       <div class="node pending" id="n3">
         <div class="badge-icon"><i class="bi bi-controller"></i><span class="status"><i class="bi bi-circle"></i></span>
         </div>
-        <div class="name">Game server</div>
-        <div class="role">Steam · CS2</div>
-        <div class="state">Waiting</div>
+        <div class="name" data-i18n="server">Game server</div>
+        <div class="role" data-i18n="steam_cs2">Steam · CS2</div>
+        <div class="state" data-i18n="st_pending">Waiting</div>
         <div class="target" id="t3">—</div>
         <div class="target reason" id="r3"></div>
       </div>
@@ -551,28 +624,35 @@
 
     <div class="cols" id="cols">
       <div>
-        <h2>Status</h2>
+        <h2 data-i18n="h_status">Status</h2>
         <p id="what">Checking the server address from the link.</p>
       </div>
       <div>
-        <h2>Next step</h2>
+        <h2 data-i18n="h_next">Next step</h2>
         <p id="can">Nothing to do yet. This usually takes a moment.</p>
       </div>
     </div>
 
     <section id="server" class="server hidden">
       <div id="i-wrap" class="map-wrap">
-        <img id="i-img" class="map" alt="" loading="lazy" decoding="async">
+        <img id="i-img" class="map" alt="" decoding="async">
       </div>
-      <div>
-        <div id="i-name" class="server-name">—</div>
-        <div class="server-sub" id="i-sub"></div>
+      <div class="server-body">
+        <div>
+          <div id="i-name" class="server-name">—</div>
+          <div class="chips" id="i-sub"></div>
+        </div>
+        <div id="i-pl" class="hidden">
+          <div class="players-top"><span data-i18n="players">Players</span><span id="i-plt"></span></div>
+          <div class="bar"><div id="i-bar" class="bar-fill"></div></div>
+        </div>
+        <dl class="meta" id="i-meta"></dl>
       </div>
     </section>
 
     <div class="actions">
-      <button id="launch" class="btn hidden" type="button"><i class="bi bi-play-fill"></i>Open Steam and join</button>
-      <button id="retry" class="btn ghost hidden" type="button"><i class="bi bi-arrow-clockwise"></i>Try again</button>
+      <button id="launch" class="btn hidden" type="button"><i class="bi bi-play-fill"></i><span data-i18n="btn_launch">Open Steam and join</span></button>
+      <button id="retry" class="btn ghost hidden" type="button"><i class="bi bi-arrow-clockwise"></i><span data-i18n="btn_retry">Try again</span></button>
     </div>
   </main>
 
@@ -588,6 +668,114 @@
     const DEFAULT_PORT = '27015';
     const clean = s => (s ?? '').toString().replace(/^"+|"+$/g, '').trim();
 
+    const LANG = (() => {
+      let tz = '';
+      try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) { }
+      return /^Asia\/(Ho_Chi_Minh|Saigon)$/.test(tz) ? 'vi' : 'en';
+    })();
+
+    const I18N = {
+      en: {
+        title: 'Connecting to your server',
+        badge_starting: 'Starting', badge_working: 'Working', badge_failed: 'Failed',
+        badge_waiting: 'Waiting', badge_action: 'Action needed', badge_success: 'Success',
+        sub_starting: 'Reading the link you opened.',
+        you: 'You', browser: 'Browser', dns: 'DNS', lookup: 'Name lookup',
+        server: 'Game server', steam_cs2: 'Steam · CS2',
+        st_pending: 'Waiting', st_active: 'In progress', st_done: 'Done', st_error: 'Failed',
+        st_approval: 'Awaiting approval', st_action: 'Action needed',
+        h_status: 'Status', h_next: 'Next step',
+        what_init: 'Checking the server address from the link.',
+        can_init: 'Nothing to do yet. This usually takes a moment.',
+        btn_launch: 'Open Steam and join', btn_retry: 'Try again',
+        no_addr: 'No server address was provided.',
+        no_addr_can: 'Add ?domain=your-server.com&port=27015 to the end of the link.',
+        connecting: 'Connecting to {addr}',
+        checking_what: 'Checking the server address and port from the link.',
+        bad_fmt: 'The address or port format is wrong.',
+        bad_fmt_can: 'Check the domain and port in the link. The port must be a number from 1 to 65535.',
+        resolving: 'Resolving {domain}',
+        resolving_what: 'Looking up the current IP address for {domain}.',
+        resolving_can: 'Nothing to do yet. A lookup behind several aliases can take a second.',
+        dns_failed: 'DNS lookup failed',
+        dns_failed_can: 'Make sure the domain is correct and points to the game server, not to a proxy.',
+        wait_sub: 'Waiting for your approval to open Steam for {addr}',
+        wait_what: 'Your browser is asking to open Steam. The address resolved to {addr}.',
+        wait_can: 'Click “Open Steam” in the browser prompt. Tick “Always allow” to skip this prompt next time.',
+        cancel_sub: 'The Steam prompt was not approved',
+        cancel_what: 'The browser prompt was cancelled or closed, so Steam did not open.',
+        cancel_can: 'Click “Open Steam and join” below, then choose “Open Steam” in the prompt.',
+        noreply_sub: 'No response from the Steam prompt',
+        noreply_what: 'The browser has not confirmed that Steam was opened.',
+        noreply_can: 'Click “Open Steam and join” below, and make sure Steam is installed and running on this computer.',
+        ok_sub: 'Success. Steam is joining {addr}',
+        ok_what: 'Steam accepted the request and is connecting to the server.',
+        ok_can: 'Switch to Steam and the game will start. If it did not, click “Open Steam and join”.',
+        players: 'Players', map: 'Map', address: 'Address', server_ip: 'Server IP',
+        resolving_ip: 'Resolving…', unavailable: 'Unavailable', players_chip: '{a}/{b} players',
+        err_port: 'Invalid port', err_domain: 'Invalid domain',
+        err_noipv4: 'No IPv4 address found for domain', err_dns: 'DNS lookup failed for domain',
+        err_timeout: 'DNS lookup timed out'
+      },
+      vi: {
+        title: 'Đang kết nối tới máy chủ của bạn',
+        badge_starting: 'Đang khởi động', badge_working: 'Đang xử lý', badge_failed: 'Thất bại',
+        badge_waiting: 'Đang chờ', badge_action: 'Cần thao tác', badge_success: 'Thành công',
+        sub_starting: 'Đang đọc liên kết bạn vừa mở.',
+        you: 'Bạn', browser: 'Trình duyệt', dns: 'DNS', lookup: 'Tra cứu tên miền',
+        server: 'Máy chủ game', steam_cs2: 'Steam · CS2',
+        st_pending: 'Đang chờ', st_active: 'Đang xử lý', st_done: 'Hoàn tất', st_error: 'Thất bại',
+        st_approval: 'Chờ bạn xác nhận', st_action: 'Cần thao tác',
+        h_status: 'Trạng thái', h_next: 'Bước tiếp theo',
+        what_init: 'Đang kiểm tra địa chỉ máy chủ từ liên kết.',
+        can_init: 'Chưa cần làm gì. Thường chỉ mất một lúc.',
+        btn_launch: 'Mở Steam và tham gia', btn_retry: 'Thử lại',
+        no_addr: 'Chưa có địa chỉ máy chủ.',
+        no_addr_can: 'Thêm ?domain=may-chu.com&port=27015 vào cuối liên kết.',
+        connecting: 'Đang kết nối tới {addr}',
+        checking_what: 'Đang kiểm tra địa chỉ và cổng từ liên kết.',
+        bad_fmt: 'Địa chỉ hoặc cổng không đúng định dạng.',
+        bad_fmt_can: 'Kiểm tra lại tên miền và cổng trong liên kết. Cổng phải là số từ 1 đến 65535.',
+        resolving: 'Đang phân giải {domain}',
+        resolving_what: 'Đang tra cứu địa chỉ IP hiện tại của {domain}.',
+        resolving_can: 'Chưa cần làm gì. Tra cứu qua nhiều bí danh có thể mất vài giây.',
+        dns_failed: 'Tra cứu DNS thất bại',
+        dns_failed_can: 'Hãy chắc chắn tên miền đúng và trỏ tới máy chủ game, không phải proxy.',
+        wait_sub: 'Đang chờ bạn cho phép mở Steam tới {addr}',
+        wait_what: 'Trình duyệt đang yêu cầu mở Steam. Địa chỉ đã phân giải thành {addr}.',
+        wait_can: 'Bấm “Open Steam” (Mở Steam) trong hộp thoại của trình duyệt. Tích “Always allow” (Luôn cho phép) để lần sau không hỏi lại.',
+        cancel_sub: 'Bạn chưa cho phép mở Steam',
+        cancel_what: 'Hộp thoại của trình duyệt đã bị hủy hoặc đóng nên Steam chưa mở.',
+        cancel_can: 'Hãy bấm “Mở Steam và tham gia” bên dưới, rồi chọn “Open Steam” trong hộp thoại.',
+        noreply_sub: 'Chưa có phản hồi từ hộp thoại Steam',
+        noreply_what: 'Trình duyệt chưa xác nhận Steam đã được mở.',
+        noreply_can: 'Hãy bấm “Mở Steam và tham gia” bên dưới và đảm bảo Steam đã cài đặt và đang chạy trên máy này.',
+        ok_sub: 'Thành công. Steam đang tham gia {addr}',
+        ok_what: 'Steam đã nhận yêu cầu và đang kết nối tới máy chủ.',
+        ok_can: 'Chuyển sang Steam để vào game. Nếu chưa thấy, hãy bấm “Mở Steam và tham gia”.',
+        players: 'Người chơi', map: 'Bản đồ', address: 'Địa chỉ', server_ip: 'IP máy chủ',
+        resolving_ip: 'Đang phân giải…', unavailable: 'Không khả dụng', players_chip: '{a}/{b} người chơi',
+        err_port: 'Cổng không hợp lệ', err_domain: 'Tên miền không hợp lệ',
+        err_noipv4: 'Không tìm thấy địa chỉ IPv4 cho tên miền', err_dns: 'Tra cứu DNS thất bại cho tên miền',
+        err_timeout: 'Tra cứu DNS quá thời gian'
+      }
+    };
+
+    const t = (k, v) => {
+      let s = I18N[LANG][k] ?? I18N.en[k] ?? k;
+      if (v) for (const x in v) s = s.split('{' + x + '}').join(v[x]);
+      return s;
+    };
+
+    const API_ERR = {
+      'Invalid port': 'err_port',
+      'Invalid domain': 'err_domain',
+      'No IPv4 address found for domain': 'err_noipv4',
+      'DNS lookup failed for domain': 'err_dns',
+      'DNS lookup timed out': 'err_timeout'
+    };
+    const apiErr = e => (API_ERR[e] ? t(API_ERR[e]) : e);
+
     const q = new URLSearchParams(location.search);
     const MANUAL = {
       name: clean(q.get('hostname')),
@@ -599,12 +787,16 @@
     const PORT = clean(q.get('port')) || DEFAULT_PORT;
 
     const STATUS_ICON = { pending: 'bi-circle', active: 'bi-arrow-repeat', done: 'bi-check-lg', error: 'bi-x-lg' };
-    const STATE_TEXT = { pending: 'Waiting', active: 'In progress', done: 'Done', error: 'Failed' };
 
-    function setNode(n, state, detail) {
+    function applyStatic() {
+      document.documentElement.lang = LANG;
+      document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = t(el.dataset.i18n); });
+    }
+
+    function setNode(n, state, detail, stateText) {
       const el = $('n' + n);
       el.className = 'node ' + state;
-      el.querySelector('.state').textContent = STATE_TEXT[state];
+      el.querySelector('.state').textContent = stateText || t('st_' + state);
       el.querySelector('.status').innerHTML = `<i class="bi ${STATUS_ICON[state]}"></i>`;
       if (detail !== undefined) $('t' + n).textContent = detail;
       if (n === 2 || n === 3) $('r' + n).textContent = '';
@@ -631,11 +823,32 @@
       $('can').textContent = can;
     }
 
+    const prettyMap = m => m.replace(/^[A-Za-z]{2,4}_/, '').split('_').filter(Boolean)
+      .map(w => w[0].toUpperCase() + w.slice(1)).join(' ') || m;
+
+    function addMeta(label, value, id) {
+      const dt = document.createElement('dt');
+      dt.textContent = label;
+      const dd = document.createElement('dd');
+      dd.textContent = value;
+      if (id) dd.id = id;
+      $('i-meta').append(dt, dd);
+    }
+
+    function addChip(icon, text) {
+      const s = document.createElement('span');
+      s.className = 'chip';
+      const i = document.createElement('i');
+      i.className = 'bi ' + icon;
+      s.append(i, text);
+      $('i-sub').append(s);
+    }
+
     function renderServer() {
       const map = MANUAL.map;
       const safeMap = /^[A-Za-z0-9_]+$/.test(map) ? map : '';
       const hasAny = MANUAL.name || map || MANUAL.players != null || MANUAL.max != null;
-      if (!hasAny) return;
+      if (!hasAny && !DOMAIN) return;
 
       $('server').classList.remove('hidden');
       $('i-name').textContent = MANUAL.name || DOMAIN || '—';
@@ -643,21 +856,46 @@
       const wrap = $('i-wrap');
       const img = $('i-img');
       if (safeMap) {
+        let triedIcon = false;
         img.onload = () => img.classList.add('loaded');
-        img.onerror = () => wrap.classList.add('hidden-el');
+        img.onerror = () => {
+          if (!triedIcon) {
+            triedIcon = true;
+            img.classList.add('icon');
+            img.src = `/maps/icons/${safeMap}.svg`;
+          } else {
+            wrap.classList.add('hidden-el');
+          }
+        };
         img.src = `/maps/images/${safeMap}.png`;
       } else {
         wrap.classList.add('hidden-el');
       }
 
-      const parts = [];
-      if (map) parts.push(`<span>${map.replace(/[<>&]/g, '')}</span>`);
-      if (MANUAL.players != null || MANUAL.max != null) parts.push(`<span>${MANUAL.players ?? '?'}/${MANUAL.max ?? '?'} players</span>`);
-      $('i-sub').innerHTML = parts.join('');
+      const hasBar = MANUAL.players != null && MANUAL.max != null && MANUAL.max > 0;
+      if (map) addChip('bi-controller', prettyMap(map));
+      if (!hasBar && (MANUAL.players != null || MANUAL.max != null)) {
+        addChip('bi-person-fill', t('players_chip', { a: MANUAL.players ?? '?', b: MANUAL.max ?? '?' }));
+      }
+
+      if (hasBar) {
+        const pct = Math.min(100, Math.round(MANUAL.players / MANUAL.max * 100));
+        $('i-pl').classList.remove('hidden');
+        $('i-plt').textContent = `${MANUAL.players} / ${MANUAL.max} · ${pct}%`;
+        $('i-bar').style.width = pct + '%';
+        $('i-bar').classList.toggle('full', pct >= 100);
+      }
+
+      if (map) addMeta(t('map'), safeMap ? `${prettyMap(map)} (${map})` : map);
+      if (DOMAIN) {
+        addMeta(t('address'), `${DOMAIN}:${PORT}`);
+        addMeta(t('server_ip'), t('resolving_ip'), 'i-ip');
+      }
+      if (!$('i-meta').children.length) $('i-meta').classList.add('hidden');
     }
 
     function fail(msg, can) {
-      setCopy('Failed', 'err', 'bi-x-circle-fill', msg, msg, can);
+      setCopy(t('badge_failed'), 'err', 'bi-x-circle-fill', msg, msg, can);
       $('retry').classList.remove('hidden');
     }
 
@@ -665,13 +903,86 @@
       setNode(n, 'error');
       setLink(n, 'err');
       setReason(n, reason);
-      fail(reason || 'DNS lookup failed', can);
+      fail(reason || t('dns_failed'), can);
     }
 
     const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
     function lineDone(n) {
       if (reduceMotion) return Promise.resolve();
       return new Promise(r => $('l' + n).addEventListener('animationend', r, { once: true }));
+    }
+
+    // Browsers do not report the result of the "Open Steam?" prompt, so it is inferred from
+    // window focus: prompt shown (blur) -> closed (focus) -> Steam takes focus again (blur) = success;
+    // closed and still focused after SETTLE_MS = cancelled; no blur at all after NO_REPLY_MS = no response.
+    const SETTLE_MS = 2500;
+    const NO_REPLY_MS = 15000;
+    const LONG_AWAY_MS = 12000;
+
+    function watchLaunch(onResult) {
+      let blurredAt = document.hasFocus() ? 0 : Date.now();
+      let settle = 0;
+      let noReply = 0;
+      let ended = false;
+
+      const stop = () => {
+        ended = true;
+        clearTimeout(settle);
+        clearTimeout(noReply);
+        window.removeEventListener('blur', onBlur);
+        window.removeEventListener('focus', onFocus);
+      };
+      const end = result => {
+        if (ended) return;
+        stop();
+        onResult(result);
+      };
+      const onBlur = () => {
+        blurredAt = Date.now();
+        if (settle) end('success');
+      };
+      const onFocus = () => {
+        if (!blurredAt) return;
+        const away = Date.now() - blurredAt;
+        blurredAt = 0;
+        if (away >= LONG_AWAY_MS) return end('success');
+        clearTimeout(settle);
+        settle = setTimeout(() => end('cancelled'), SETTLE_MS);
+      };
+
+      window.addEventListener('blur', onBlur);
+      window.addEventListener('focus', onFocus);
+      noReply = setTimeout(() => { if (!blurredAt && !settle) end('noreply'); }, NO_REPLY_MS);
+      return { stop };
+    }
+
+    let watcher = null;
+
+    function showWaiting(addr) {
+      setNode(3, 'active', addr, t('st_approval'));
+      setCopy(t('badge_waiting'), '', 'bi-hourglass-split', t('wait_sub', { addr }),
+        t('wait_what', { addr }), t('wait_can'));
+    }
+
+    function showResult(result, addr) {
+      if (result === 'success') {
+        setNode(3, 'done', addr);
+        setCopy(t('badge_success'), 'ok', 'bi-check-circle-fill', t('ok_sub', { addr }),
+          t('ok_what'), t('ok_can'));
+        return;
+      }
+      const k = result === 'cancelled' ? 'cancel' : 'noreply';
+      setNode(3, 'pending', addr, t('st_action'));
+      setCopy(t('badge_action'), 'warn', 'bi-x-circle-fill', t(k + '_sub'), t(k + '_what'), t(k + '_can'));
+      $('launch').focus();
+    }
+
+    function launchSteam(j) {
+      if (watcher) watcher.stop();
+      const addr = `${j.ip}:${j.port}`;
+      showWaiting(addr);
+      watcher = watchLaunch(result => showResult(result, addr));
+      location.href = j.url;
     }
 
     async function connect() {
@@ -681,18 +992,17 @@
       if (!DOMAIN) {
         setNode(1, 'error');
         setLink(1, 'err');
-        return fail('No server address was provided.', 'Add ?domain=your-server.com&port=27015 to the end of the link.');
+        return fail(t('no_addr'), t('no_addr_can'));
       }
 
       setNode(1, 'active');
-      setCopy('Working', '', 'bi-hourglass-split', `Connecting to ${DOMAIN}:${PORT}`,
-        'Checking the server address and port from the link.',
-        'Nothing to do yet. This usually takes a moment.');
+      setCopy(t('badge_working'), '', 'bi-hourglass-split', t('connecting', { addr: `${DOMAIN}:${PORT}` }),
+        t('checking_what'), t('can_init'));
 
       if (!/^[A-Za-z0-9.-]+$/.test(DOMAIN) || !/^\d{1,5}$/.test(PORT) || +PORT < 1 || +PORT > 65535) {
         setNode(1, 'error');
         setLink(1, 'err');
-        return fail('The address or port format is wrong.', 'Check the domain and port in the link. The port must be a number from 1 to 65535.');
+        return fail(t('bad_fmt'), t('bad_fmt_can'));
       }
 
       setNode(1, 'done');
@@ -700,9 +1010,8 @@
       await lineDone(1);
 
       setNode(2, 'active', DOMAIN);
-      setCopy('Working', '', 'bi-hourglass-split', `Resolving ${DOMAIN}`,
-        `Looking up the current IP address for ${DOMAIN}.`,
-        'Nothing to do yet. A lookup behind several aliases can take a second.');
+      setCopy(t('badge_working'), '', 'bi-hourglass-split', t('resolving', { domain: DOMAIN }),
+        t('resolving_what', { domain: DOMAIN }), t('resolving_can'));
 
       let j = {};
       try {
@@ -712,29 +1021,20 @@
         j = {};
       }
       $('t1').textContent = j.client_ip || '—';
+      if ($('i-ip')) $('i-ip').textContent = j.ip ? `${j.ip}:${j.port}` : t('unavailable');
       if (!j.ip) {
         setNode(2, 'active', DOMAIN);
-        return failStep(2, j.error || '', 'Make sure the domain is correct and points to the game server, not to a proxy.');
+        return failStep(2, apiErr(j.error || ''), t('dns_failed_can'));
       }
 
       setNode(2, 'done', `${DOMAIN} → ${j.ip}`);
       setLink(2, 'ok');
       await lineDone(2);
 
-      setNode(3, 'active', `${j.ip}:${j.port}`);
-      setCopy('Working', '', 'bi-hourglass-split', `Handing off to Steam for ${j.ip}:${j.port}`,
-        'The address resolved. Sending the connect command to Steam.',
-        'Nothing to do yet. Steam should open in a moment.');
-
-      setNode(3, 'done', `${j.ip}:${j.port}`);
-      setCopy('Ready', 'ok', 'bi-check-circle-fill', `Steam will connect to ${j.ip}:${j.port}`,
-        'Steam has been asked to join the server.',
-        'If Steam did not open, click Open Steam and join. Make sure Steam is running on this computer.');
-
-      $('launch').onclick = () => { location.href = j.url; };
+      $('launch').onclick = () => launchSteam(j);
       $('launch').classList.remove('hidden');
       $('retry').classList.remove('hidden');
-      location.href = j.url;
+      launchSteam(j);
     }
 
     const SOCIALS = [
@@ -748,6 +1048,11 @@
 
     $('retry').onclick = () => location.reload();
 
+    applyStatic();
+    setBadge(t('badge_starting'), '', 'bi-hourglass-split');
+    $('subtitle').textContent = t('sub_starting');
+    $('what').textContent = t('what_init');
+    $('can').textContent = t('can_init');
     connect();
   </script>
 </body>
