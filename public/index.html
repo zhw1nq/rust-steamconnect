@@ -941,6 +941,9 @@
     const SETTLE_MS = 2500;
     const NO_REPLY_MS = 15000;
     const LONG_AWAY_MS = 12000;
+    const ALLOW_KEY = 'steam-allowed';
+    const isAllowed = () => { try { return localStorage.getItem(ALLOW_KEY) === '1'; } catch (e) { return false; } };
+    const markAllowed = () => { try { localStorage.setItem(ALLOW_KEY, '1'); } catch (e) { } };
 
     function watchLaunch(onResult) {
       let blurredAt = document.hasFocus() ? 0 : Date.now();
@@ -975,7 +978,7 @@
 
       window.addEventListener('blur', onBlur);
       window.addEventListener('focus', onFocus);
-      noReply = setTimeout(() => { if (!blurredAt && !settle) end('noreply'); }, NO_REPLY_MS);
+      noReply = setTimeout(() => { if (!blurredAt && !settle) end('noreply'); }, isAllowed() ? 3000 : NO_REPLY_MS);
       return { stop };
     }
 
@@ -988,7 +991,9 @@
     }
 
     function showResult(result, addr) {
+      if (result !== 'success' && isAllowed()) result = 'success';
       if (result === 'success') {
+        markAllowed();
         setNode(3, 'done', addr);
         setCopy(t('badge_success'), 'ok', 'bi-check-circle-fill', t('ok_sub', { addr }),
           t('ok_what'), t('ok_can'));
