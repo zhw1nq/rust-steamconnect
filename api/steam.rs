@@ -1,81 +1,186 @@
-use std::net::Ipv4Addr;
-use tokio::net::lookup_host;
-use url::form_urlencoded;
-use vercel_runtime::{run, Body, Error, Request, Response};
+use serde::Serialize;
+use serde_json::Value;
+use std::{
+    borrow::Cow,
+    collections::HashMap,
+    net::{IpAddr, Ipv4Addr},
+    sync::{Mutex, OnceLock},
+    time::{Duration, Instant},
+};
+use tokio::{net::lookup_host, time::timeout};
+use vercel_runtime::{run, service_fn, Error, Request};
+
+const DEFAULT_PORT: u16 = 27015;
+const MAX_DOMAIN_LEN: usize = 253;
+const DNS_TIMEOUT: Duration = Duration::from_secs(3);
+const CACHE_TTL: Duration = Duration::from_secs(30);
+const CACHE_CAP: usize = 256;
+const FORWARDED_HEADER: &str = "x-forwarded-for";
+
+type DnsCache = Mutex<HashMap<String, (Ipv4Addr, Instant)>>;
+
+#[derive(Clone, Copy)]
+enum ApiError {
+    BadPort,
+    BadDomain,
+    NoIpv4,
+    Dns,
+    Timeout,
+}
+
+impl ApiError {
+    const fn message(self) -> &'static str {
+        match self {
+            Self::BadPort => "Invalid port",
+            Self::BadDomain => "Invalid domain",
+            Self::NoIpv4 => "No IPv4 address found for domain",
+            Self::Dns => "DNS lookup failed for domain",
+            Self::Timeout => "DNS lookup timed out",
+        }
+    }
+}
+
+#[derive(Serialize)]
+#[serde(untagged)]
+enum Reply<'a> {
+    Ok {
+        domain: &'a str,
+        ip: Ipv4Addr,
+        port: u16,
+        client_ip: Option<IpAddr>,
+        url: String,
+    },
+    Err {
+        error: &'static str,
+        client_ip: Option<IpAddr>,
+    },
+}
+
+struct Query<'a> {
+    domain: &'a str,
+    port: Option<&'a str>,
+}
 
 #[tokio::main]
 async fn main() -> Result<(), Error> {
-    run(handler).await
+    run(service_fn(handler)).await
 }
 
-async fn handler(req: Request) -> Result<Response<Body>, Error> {
+async fn handler(req: Request) -> Result<Value, Error> {
     let client_ip = client_ip(&req);
+    let query = parse_query(req.uri().query().unwrap_or(""));
 
-    let mut domain = String::new();
-    let mut port_s = String::from("27015");
-    if let Some(q) = req.uri().query() {
-        for (k, v) in form_urlencoded::parse(q.as_bytes()) {
-            match k.as_ref() {
-                "domain" => domain = v.trim().to_owned(),
-                "port" => port_s = v.trim().to_owned(),
+    let reply = match resolve_target(&query).await {
+        Ok((ip, port)) => Reply::Ok {
+            domain: query.domain,
+            ip,
+            port,
+            client_ip,
+            url: format!("steam://connect/{ip}:{port}"),
+        },
+        Err(e) => Reply::Err {
+            error: e.message(),
+            client_ip,
+        },
+    };
+
+    Ok(serde_json::to_value(&reply)?)
+}
+
+fn parse_query(q: &str) -> Query<'_> {
+    let mut out = Query { domain: "", port: None };
+    for pair in q.split('&') {
+        if let Some((k, v)) = pair.split_once('=') {
+            match k {
+                "domain" => out.domain = v.trim(),
+                "port" => out.port = Some(v.trim()),
                 _ => {}
             }
         }
     }
+    out
+}
 
-    let fail = |status: u16, msg: &str| {
-        json(status, format!(r#"{{"error":"{msg}","client_ip":"{client_ip}"}}"#))
-    };
+fn valid_domain(d: &str) -> bool {
+    !d.is_empty()
+        && d.len() <= MAX_DOMAIN_LEN
+        && !d.starts_with(['.', '-'])
+        && d.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'.' || c == b'-')
+}
 
-    let port = match port_s.parse::<u16>() {
-        Ok(p) if p > 0 => p,
-        _ => return fail(400, "Port không hợp lệ"),
-    };
-
-    if domain.is_empty()
-        || domain.len() > 253
-        || !domain.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'.' || c == b'-')
-    {
-        return fail(400, "Domain không hợp lệ");
-    }
-
-    let ip = match domain.parse::<Ipv4Addr>() {
-        Ok(ip) => ip,
-        Err(_) => match lookup_host((domain.as_str(), port)).await {
-            Ok(mut addrs) => match addrs.find_map(|a| match a.ip() {
-                std::net::IpAddr::V4(v4) => Some(v4),
-                _ => None,
-            }) {
-                Some(v4) => v4,
-                None => return fail(502, "Không tìm thấy IPv4 cho domain"),
-            },
-            Err(_) => return fail(502, "DNS không phân giải được domain"),
+async fn resolve_target(q: &Query<'_>) -> Result<(Ipv4Addr, u16), ApiError> {
+    let port = match q.port {
+        None => DEFAULT_PORT,
+        Some(p) => match p.parse::<u16>() {
+            Ok(p) if p > 0 => p,
+            _ => return Err(ApiError::BadPort),
         },
     };
 
-    json(
-        200,
-        format!(
-            r#"{{"domain":"{domain}","ip":"{ip}","port":{port},"client_ip":"{client_ip}","url":"steam://connect/{ip}:{port}"}}"#
-        ),
-    )
+    if !valid_domain(q.domain) {
+        return Err(ApiError::BadDomain);
+    }
+
+    if let Ok(ip) = q.domain.parse::<Ipv4Addr>() {
+        return Ok((ip, port));
+    }
+
+    let key: Cow<str> = if q.domain.bytes().any(|b| b.is_ascii_uppercase()) {
+        Cow::Owned(q.domain.to_ascii_lowercase())
+    } else {
+        Cow::Borrowed(q.domain)
+    };
+
+    let cache = cache();
+    if let Some(ip) = cache_get(cache, &key) {
+        return Ok((ip, port));
+    }
+
+    let ip = {
+        let mut addrs = timeout(DNS_TIMEOUT, lookup_host((key.as_ref(), 0)))
+            .await
+            .map_err(|_| ApiError::Timeout)?
+            .map_err(|_| ApiError::Dns)?;
+        addrs
+            .find_map(|a| match a.ip() {
+                IpAddr::V4(v4) => Some(v4),
+                IpAddr::V6(_) => None,
+            })
+            .ok_or(ApiError::NoIpv4)?
+    };
+
+    cache_put(cache, key.into_owned(), ip);
+    Ok((ip, port))
 }
 
-fn client_ip(req: &Request) -> String {
+fn cache() -> &'static DnsCache {
+    static CACHE: OnceLock<DnsCache> = OnceLock::new();
+    CACHE.get_or_init(|| Mutex::new(HashMap::with_capacity(CACHE_CAP)))
+}
+
+fn cache_get(cache: &DnsCache, key: &str) -> Option<Ipv4Addr> {
+    let map = cache.lock().unwrap_or_else(|e| e.into_inner());
+    map.get(key)
+        .filter(|(_, at)| at.elapsed() < CACHE_TTL)
+        .map(|(ip, _)| *ip)
+}
+
+fn cache_put(cache: &DnsCache, key: String, ip: Ipv4Addr) {
+    let mut map = cache.lock().unwrap_or_else(|e| e.into_inner());
+    if map.len() >= CACHE_CAP {
+        map.clear();
+    }
+    map.insert(key, (ip, Instant::now()));
+}
+
+fn client_ip(req: &Request) -> Option<IpAddr> {
     req.headers()
-        .get("x-forwarded-for")
-        .and_then(|v| v.to_str().ok())
-        .and_then(|v| v.split(',').next())
-        .map(|v| v.trim().to_owned())
-        .filter(|v| !v.is_empty() && v.bytes().all(|c| c.is_ascii_hexdigit() || c == b'.' || c == b':'))
-        .unwrap_or_else(|| "unknown".to_owned())
-}
-
-fn json(status: u16, body: String) -> Result<Response<Body>, Error> {
-    Ok(Response::builder()
-        .status(status)
-        .header("Content-Type", "application/json")
-        .header("Access-Control-Allow-Origin", "*")
-        .header("Cache-Control", "no-store")
-        .body(body.into())?)
+        .get(FORWARDED_HEADER)?
+        .to_str()
+        .ok()?
+        .split(',')
+        .next()?
+        .trim()
+        .parse()
+        .ok()
 }
