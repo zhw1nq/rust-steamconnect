@@ -1,17 +1,17 @@
 [package]
 name = "rust-steamconnect"
-version = "0.1.0"
-edition = "2021"
-
-[[bin]]
-name = "steam"
-path = "api/steam.rs"
+version = "1.0.0"
+edition = "2024"
 
 [dependencies]
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-tokio = { version = "1", features = ["macros", "net", "rt-multi-thread", "time"] }
-vercel_runtime = "2"
+tokio = { version = "1", features = ["full"] }
+vercel_runtime = { version = "2" }
+
+[[bin]]
+name = "steam"
+path = "api/steam.rs"
 
 [profile.release]
 opt-level = 3
