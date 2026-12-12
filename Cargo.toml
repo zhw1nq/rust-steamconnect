@@ -4,14 +4,10 @@ version = "1.0.0"
 edition = "2024"
 
 [dependencies]
+axum = "0.8"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-tokio = { version = "1", features = ["full"] }
-vercel_runtime = { version = "2" }
-
-[[bin]]
-name = "steam"
-path = "api/steam.rs"
+tokio = { version = "1", features = ["macros", "net", "rt-multi-thread", "time"] }
 
 [profile.release]
 opt-level = 3

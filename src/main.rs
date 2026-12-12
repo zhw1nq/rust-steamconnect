@@ -1,3 +1,4 @@
+use axum::{Json, Router, extract::RawQuery, http::HeaderMap};
 use serde::Serialize;
 use serde_json::Value;
 use std::{
@@ -7,8 +8,10 @@ use std::{
     sync::{Mutex, OnceLock},
     time::{Duration, Instant},
 };
-use tokio::{net::lookup_host, time::timeout};
-use vercel_runtime::{run, service_fn, Error, Request};
+use tokio::{
+    net::{TcpListener, lookup_host},
+    time::timeout,
+};
 
 const DEFAULT_PORT: u16 = 27015;
 const MAX_DOMAIN_LEN: usize = 253;
@@ -62,13 +65,16 @@ struct Query<'a> {
 }
 
 #[tokio::main]
-async fn main() -> Result<(), Error> {
-    run(service_fn(handler)).await
+async fn main() -> std::io::Result<()> {
+    let port = std::env::var("PORT").unwrap_or_else(|_| "3000".to_string());
+    let listener = TcpListener::bind(format!("0.0.0.0:{port}")).await?;
+    let app = Router::new().fallback(handler);
+    axum::serve(listener, app).await
 }
 
-async fn handler(req: Request) -> Result<Value, Error> {
-    let client_ip = client_ip(&req);
-    let query = parse_query(req.uri().query().unwrap_or(""));
+async fn handler(RawQuery(raw): RawQuery, headers: HeaderMap) -> Json<Value> {
+    let client_ip = client_ip(&headers);
+    let query = parse_query(raw.as_deref().unwrap_or(""));
 
     let reply = match resolve_target(&query).await {
         Ok((ip, port)) => Reply::Ok {
@@ -84,11 +90,14 @@ async fn handler(req: Request) -> Result<Value, Error> {
         },
     };
 
-    Ok(serde_json::to_value(&reply)?)
+    Json(serde_json::to_value(&reply).unwrap_or_default())
 }
 
 fn parse_query(q: &str) -> Query<'_> {
-    let mut out = Query { domain: "", port: None };
+    let mut out = Query {
+        domain: "",
+        port: None,
+    };
     for pair in q.split('&') {
         if let Some((k, v)) = pair.split_once('=') {
             match k {
@@ -105,7 +114,8 @@ fn valid_domain(d: &str) -> bool {
     !d.is_empty()
         && d.len() <= MAX_DOMAIN_LEN
         && !d.starts_with(['.', '-'])
-        && d.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'.' || c == b'-')
+        && d.bytes()
+            .all(|c| c.is_ascii_alphanumeric() || c == b'.' || c == b'-')
 }
 
 async fn resolve_target(q: &Query<'_>) -> Result<(Ipv4Addr, u16), ApiError> {
@@ -173,8 +183,8 @@ fn cache_put(cache: &DnsCache, key: String, ip: Ipv4Addr) {
     map.insert(key, (ip, Instant::now()));
 }
 
-fn client_ip(req: &Request) -> Option<IpAddr> {
-    req.headers()
+fn client_ip(headers: &HeaderMap) -> Option<IpAddr> {
+    headers
         .get(FORWARDED_HEADER)?
         .to_str()
         .ok()?
