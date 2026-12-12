@@ -992,6 +992,9 @@
         setNode(3, 'done', addr);
         setCopy(t('badge_success'), 'ok', 'bi-check-circle-fill', t('ok_sub', { addr }),
           t('ok_what'), t('ok_can'));
+        if (window.opener && !window.opener.closed) {
+          window.opener.postMessage({ type: 'steam-connect:success' }, '*');
+        }
         return;
       }
       const k = result === 'cancelled' ? 'cancel' : 'noreply';
