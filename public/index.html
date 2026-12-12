@@ -1,0 +1,685 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <title>rust-steamconnect</title>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link rel="dns-prefetch" href="https://cdn.jsdelivr.net">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+  <style>
+    :root {
+      --bg: #212121;
+      --panel: #2a2a2a;
+      --fg: #ffffff;
+      --muted: #9a9aa0;
+      --line: #3a3a3e;
+      --accent: #8774e1;
+      --ok: #4fae4e;
+      --err: #e53935;
+      --mono: ui-monospace, Menlo, Consolas, monospace
+    }
+
+    html,
+    body {
+      min-height: 100%;
+      background: var(--bg);
+      color: var(--fg)
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+      display: flex;
+      flex-direction: column
+    }
+
+    .wrap {
+      flex: 1;
+      width: 100%;
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 56px 24px 32px
+    }
+
+    h1 {
+      font-size: clamp(28px, 4vw, 40px);
+      font-weight: 400;
+      margin: 0 0 14px
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--line);
+      border-radius: 999px;
+      padding: 3px 12px;
+      font-size: 14px;
+      vertical-align: middle
+    }
+
+    .pill.ok {
+      background: var(--ok)
+    }
+
+    .pill.err {
+      background: var(--err)
+    }
+
+    .lead {
+      color: var(--muted);
+      margin-left: 10px;
+      font-size: 16px
+    }
+
+    .flow {
+      display: grid;
+      grid-template-columns: 1fr minmax(80px, 1fr) 1fr minmax(80px, 1fr) 1fr;
+      align-items: start;
+      margin: 44px 0 40px;
+      padding: 32px 0;
+      border-top: 1px solid var(--line);
+      border-bottom: 1px solid var(--line)
+    }
+
+    .node {
+      text-align: center;
+      padding: 0 8px
+    }
+
+    .badge-icon {
+      position: relative;
+      width: 76px;
+      height: 76px;
+      margin: 0 auto;
+      border-radius: 50%;
+      background: var(--panel);
+      display: grid;
+      place-items: center;
+      font-size: 32px
+    }
+
+    .badge-icon .status {
+      position: absolute;
+      right: -4px;
+      bottom: -4px;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: var(--line);
+      border: 3px solid var(--bg);
+      display: grid;
+      place-items: center;
+      font-size: 14px
+    }
+
+    .node.done .status {
+      background: var(--ok);
+      color: #fff
+    }
+
+    .node.error .status {
+      background: var(--err);
+      color: #fff
+    }
+
+    .node.active .status {
+      background: var(--accent);
+      color: #fff
+    }
+
+    .name {
+      font-size: 18px;
+      margin-top: 14px
+    }
+
+    .role {
+      font-size: 14px;
+      color: var(--muted);
+      margin-top: 2px
+    }
+
+    .state {
+      font-size: 15px;
+      margin-top: 10px;
+      font-weight: 600
+    }
+
+    .node.done .state {
+      color: var(--ok)
+    }
+
+    .node.error .state {
+      color: var(--err)
+    }
+
+    .node.active .state {
+      color: var(--accent)
+    }
+
+    .node.pending .state {
+      color: var(--muted)
+    }
+
+    .target {
+      font-family: var(--mono);
+      font-size: 12.5px;
+      color: var(--muted);
+      margin-top: 8px;
+      word-break: break-all
+    }
+
+    .reason {
+      color: var(--err);
+      min-height: 1em
+    }
+
+    .reason:empty {
+      display: none
+    }
+
+    .link {
+      position: relative;
+      height: 2px;
+      margin-top: 37px;
+      background: var(--line)
+    }
+
+    .link::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: var(--ok);
+      transform: scaleX(0);
+      transform-origin: left center
+    }
+
+    .link.err::after {
+      background: var(--err)
+    }
+
+    .link.ok::after,
+    .link.err::after {
+      animation: grow .5s ease-out forwards
+    }
+
+    @keyframes grow {
+      from {
+        transform: scaleX(0)
+      }
+
+      to {
+        transform: scaleX(1)
+      }
+    }
+
+    .cols {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 48px
+    }
+
+    .cols h2 {
+      font-size: 22px;
+      font-weight: 400;
+      margin: 0 0 12px
+    }
+
+    .cols p {
+      color: var(--muted);
+      margin: 0;
+      font-size: 16px;
+      line-height: 1.6
+    }
+
+    .server {
+      display: flex;
+      gap: 20px;
+      align-items: center;
+      margin-top: 44px;
+      padding-top: 28px;
+      border-top: 1px solid var(--line)
+    }
+
+    .map-wrap {
+      position: relative;
+      width: 180px;
+      height: 101px;
+      flex: 0 0 180px;
+      border-radius: 8px;
+      overflow: hidden;
+      background: #333
+    }
+
+    .map {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      opacity: 0
+    }
+
+    .map.loaded {
+      opacity: 1
+    }
+
+    .server-name {
+      font-size: 20px;
+      margin: 0 0 6px;
+      word-break: break-word
+    }
+
+    .server-sub {
+      color: var(--muted);
+      font-size: 14px
+    }
+
+    .server-sub span+span::before {
+      content: "·";
+      margin: 0 8px
+    }
+
+    .actions {
+      display: flex;
+      gap: 20px;
+      flex-wrap: wrap;
+      margin-top: 32px
+    }
+
+    .btn {
+      font: inherit;
+      font-size: 15px;
+      border-radius: 8px;
+      padding: 11px 20px;
+      cursor: pointer;
+      border: 1px solid var(--accent);
+      background: var(--accent);
+      color: #fff;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px
+    }
+
+    .btn:hover {
+      opacity: .9
+    }
+
+    .btn.ghost {
+      background: transparent;
+      color: var(--accent)
+    }
+
+    .hidden,
+    .hidden-el {
+      display: none !important
+    }
+
+    footer {
+      border-top: 1px solid var(--line);
+      color: var(--muted);
+      font-size: 13px
+    }
+
+    footer .inner {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 18px 24px;
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap
+    }
+
+    footer a {
+      color: var(--muted);
+      text-decoration: none
+    }
+
+    footer a:hover {
+      color: var(--fg)
+    }
+
+    .social {
+      display: flex;
+      gap: 16px;
+      align-items: center
+    }
+
+    .social a {
+      font-size: 18px;
+      line-height: 1;
+      display: inline-flex;
+      border-radius: 4px
+    }
+
+    .social a:focus,
+    .social a:focus-visible {
+      outline: none;
+      box-shadow: none
+    }
+
+    @media (max-width:900px) {
+      .flow {
+        grid-template-columns: 1fr;
+        gap: 0;
+        padding: 24px 0
+      }
+
+      .link {
+        display: block;
+        width: 2px;
+        height: 48px;
+        margin: 0 auto
+      }
+
+      .link::after {
+        transform: scaleY(0);
+        transform-origin: top center
+      }
+
+      .link.ok::after,
+      .link.err::after {
+        animation-name: growY
+      }
+
+      .node {
+        padding: 8px 0
+      }
+    }
+
+    @keyframes growY {
+      from {
+        transform: scaleY(0)
+      }
+
+      to {
+        transform: scaleY(1)
+      }
+    }
+
+    @media (max-width:720px) {
+      .wrap {
+        padding: 32px 18px
+      }
+
+      .cols {
+        grid-template-columns: 1fr;
+        gap: 28px
+      }
+
+      .server {
+        flex-direction: column;
+        align-items: stretch
+      }
+
+      .map-wrap {
+        width: 100%;
+        height: auto;
+        aspect-ratio: 16/9;
+        flex: none
+      }
+
+      footer .inner {
+        flex-direction: column
+      }
+    }
+
+    @media (prefers-reduced-motion:reduce) {
+
+      .link.ok::after,
+      .link.err::after {
+        animation: none;
+        transform: scale(1)
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <main class="wrap">
+    <h1 id="title">Connecting to your server</h1>
+    <div>
+      <span id="badge" class="pill"><i class="bi bi-hourglass-split"></i><span>Starting</span></span>
+      <span class="lead" id="subtitle">Reading the link you opened.</span>
+    </div>
+
+    <div class="flow">
+      <div class="node pending" id="n1">
+        <div class="badge-icon"><i class="bi bi-person-fill"></i><span class="status"><i
+              class="bi bi-circle"></i></span></div>
+        <div class="name">You</div>
+        <div class="role">Browser</div>
+        <div class="state">Waiting</div>
+        <div class="target" id="t1">—</div>
+      </div>
+      <div class="link" id="l1"></div>
+      <div class="node pending" id="n2">
+        <div class="badge-icon"><i class="bi bi-globe2"></i><span class="status"><i class="bi bi-circle"></i></span>
+        </div>
+        <div class="name">DNS</div>
+        <div class="role">Name lookup</div>
+        <div class="state">Waiting</div>
+        <div class="target" id="t2">—</div>
+        <div class="target reason" id="r2"></div>
+      </div>
+      <div class="link" id="l2"></div>
+      <div class="node pending" id="n3">
+        <div class="badge-icon"><i class="bi bi-controller"></i><span class="status"><i class="bi bi-circle"></i></span>
+        </div>
+        <div class="name">Game server</div>
+        <div class="role">Steam · CS2</div>
+        <div class="state">Waiting</div>
+        <div class="target" id="t3">—</div>
+        <div class="target reason" id="r3"></div>
+      </div>
+    </div>
+
+    <div class="cols" id="cols">
+      <div>
+        <h2>Status</h2>
+        <p id="what">Checking the server address from the link.</p>
+      </div>
+      <div>
+        <h2>Next step</h2>
+        <p id="can">Nothing to do yet. This usually takes a moment.</p>
+      </div>
+    </div>
+
+    <section id="server" class="server hidden">
+      <div id="i-wrap" class="map-wrap">
+        <img id="i-img" class="map" alt="" loading="lazy" decoding="async">
+      </div>
+      <div>
+        <div id="i-name" class="server-name">—</div>
+        <div class="server-sub" id="i-sub"></div>
+      </div>
+    </section>
+
+    <div class="actions">
+      <button id="launch" class="btn hidden" type="button"><i class="bi bi-play-fill"></i>Open Steam and join</button>
+      <button id="retry" class="btn ghost hidden" type="button"><i class="bi bi-arrow-clockwise"></i>Try again</button>
+    </div>
+  </main>
+
+  <footer>
+    <div class="inner">
+      <span id="ts"></span>
+      <nav class="social" id="social" aria-label="Developer links"></nav>
+    </div>
+  </footer>
+
+  <script>
+    const $ = id => document.getElementById(id);
+    const DEFAULT_PORT = '27015';
+    const clean = s => (s ?? '').toString().replace(/^"+|"+$/g, '').trim();
+
+    const q = new URLSearchParams(location.search);
+    const MANUAL = {
+      name: clean(q.get('hostname')),
+      map: clean(q.get('maps')),
+      players: /^\d+$/.test(q.get('inps') || '') ? Number(q.get('inps')) : null,
+      max: /^\d+$/.test(q.get('mps') || '') ? Number(q.get('mps')) : null,
+    };
+    const DOMAIN = clean(q.get('domain'));
+    const PORT = clean(q.get('port')) || DEFAULT_PORT;
+
+    const STATUS_ICON = { pending: 'bi-circle', active: 'bi-arrow-repeat', done: 'bi-check-lg', error: 'bi-x-lg' };
+    const STATE_TEXT = { pending: 'Waiting', active: 'In progress', done: 'Done', error: 'Failed' };
+
+    function setNode(n, state, detail) {
+      const el = $('n' + n);
+      el.className = 'node ' + state;
+      el.querySelector('.state').textContent = STATE_TEXT[state];
+      el.querySelector('.status').innerHTML = `<i class="bi ${STATUS_ICON[state]}"></i>`;
+      if (detail !== undefined) $('t' + n).textContent = detail;
+      if (n === 2 || n === 3) $('r' + n).textContent = '';
+    }
+
+    function setReason(n, text) {
+      $('r' + n).textContent = text;
+    }
+
+    function setLink(n, state) {
+      $('l' + n).className = 'link' + (state ? ' ' + state : '');
+    }
+
+    function setBadge(text, kind, icon) {
+      $('badge').className = 'pill' + (kind ? ' ' + kind : '');
+      $('badge').innerHTML = `<i class="bi ${icon}"></i><span></span>`;
+      $('badge').querySelector('span').textContent = text;
+    }
+
+    function setCopy(badgeText, badgeKind, badgeIcon, subtitle, what, can) {
+      setBadge(badgeText, badgeKind, badgeIcon);
+      $('subtitle').textContent = subtitle;
+      $('what').textContent = what;
+      $('can').textContent = can;
+    }
+
+    function renderServer() {
+      const map = MANUAL.map;
+      const safeMap = /^[A-Za-z0-9_]+$/.test(map) ? map : '';
+      const hasAny = MANUAL.name || map || MANUAL.players != null || MANUAL.max != null;
+      if (!hasAny) return;
+
+      $('server').classList.remove('hidden');
+      $('i-name').textContent = MANUAL.name || DOMAIN || '—';
+
+      const wrap = $('i-wrap');
+      const img = $('i-img');
+      if (safeMap) {
+        img.onload = () => img.classList.add('loaded');
+        img.onerror = () => wrap.classList.add('hidden-el');
+        img.src = `/maps/images/${safeMap}.png`;
+      } else {
+        wrap.classList.add('hidden-el');
+      }
+
+      const parts = [];
+      if (map) parts.push(`<span>${map.replace(/[<>&]/g, '')}</span>`);
+      if (MANUAL.players != null || MANUAL.max != null) parts.push(`<span>${MANUAL.players ?? '?'}/${MANUAL.max ?? '?'} players</span>`);
+      $('i-sub').innerHTML = parts.join('');
+    }
+
+    function fail(msg, can) {
+      setCopy('Failed', 'err', 'bi-x-circle-fill', msg, msg, can);
+      $('retry').classList.remove('hidden');
+    }
+
+    function failStep(n, reason, can) {
+      setNode(n, 'error');
+      setLink(n, 'err');
+      setReason(n, reason);
+      fail(reason || 'DNS lookup failed', can);
+    }
+
+    const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    function lineDone(n) {
+      if (reduceMotion) return Promise.resolve();
+      return new Promise(r => $('l' + n).addEventListener('animationend', r, { once: true }));
+    }
+
+    async function connect() {
+      renderServer();
+      $('ts').textContent = new Date().toISOString().replace('T', ' ').slice(0, 19) + ' UTC';
+
+      if (!DOMAIN) {
+        setNode(1, 'error');
+        setLink(1, 'err');
+        return fail('No server address was provided.', 'Add ?domain=your-server.com&port=27015 to the end of the link.');
+      }
+
+      setNode(1, 'active');
+      setCopy('Working', '', 'bi-hourglass-split', `Connecting to ${DOMAIN}:${PORT}`,
+        'Checking the server address and port from the link.',
+        'Nothing to do yet. This usually takes a moment.');
+
+      if (!/^[A-Za-z0-9.-]+$/.test(DOMAIN) || !/^\d{1,5}$/.test(PORT) || +PORT < 1 || +PORT > 65535) {
+        setNode(1, 'error');
+        setLink(1, 'err');
+        return fail('The address or port format is wrong.', 'Check the domain and port in the link. The port must be a number from 1 to 65535.');
+      }
+
+      setNode(1, 'done');
+      setLink(1, 'ok');
+      await lineDone(1);
+
+      setNode(2, 'active', DOMAIN);
+      setCopy('Working', '', 'bi-hourglass-split', `Resolving ${DOMAIN}`,
+        `Looking up the current IP address for ${DOMAIN}.`,
+        'Nothing to do yet. A lookup behind several aliases can take a second.');
+
+      let j = {};
+      let ok = false;
+      try {
+        const r = await fetch(`/api/steam?domain=${encodeURIComponent(DOMAIN)}&port=${encodeURIComponent(PORT)}`);
+        ok = r.ok;
+        j = await r.json().catch(() => ({}));
+      } catch (e) {
+        j = {};
+      }
+      $('t1').textContent = j.client_ip || '—';
+      if (!ok) {
+        setNode(2, 'active', DOMAIN);
+        return failStep(2, j.error || '', 'Make sure the domain is correct and points to the game server, not to a proxy.');
+      }
+
+      setNode(2, 'done', `${DOMAIN} → ${j.ip}`);
+      setLink(2, 'ok');
+      await lineDone(2);
+
+      setNode(3, 'active', `${j.ip}:${j.port}`);
+      setCopy('Working', '', 'bi-hourglass-split', `Handing off to Steam for ${j.ip}:${j.port}`,
+        'The address resolved. Sending the connect command to Steam.',
+        'Nothing to do yet. Steam should open in a moment.');
+
+      setNode(3, 'done', `${j.ip}:${j.port}`);
+      setCopy('Ready', 'ok', 'bi-check-circle-fill', `Steam will connect to ${j.ip}:${j.port}`,
+        'Steam has been asked to join the server.',
+        'If Steam did not open, click Open Steam and join. Make sure Steam is running on this computer.');
+
+      $('launch').onclick = () => { location.href = j.url; };
+      $('launch').classList.remove('hidden');
+      $('retry').classList.remove('hidden');
+      location.href = j.url;
+    }
+
+    const SOCIALS = [
+      { icon: 'bi-github', label: 'Source code', url: 'https://github.com/zhw1nq/rust-steamconnect' },
+      { icon: 'bi-facebook', label: 'Facebook', url: 'https://www.facebook.com/vhming' },
+      { icon: 'bi-discord', label: 'Discord', url: 'https://discord.com/users/1263398676345393204' },
+    ];
+    $('social').innerHTML = SOCIALS.map(x =>
+      `<a href="${x.url}" target="_blank" rel="noopener" aria-label="${x.label}" title="${x.label}"><i class="bi ${x.icon}"></i></a>`
+    ).join('');
+
+    $('retry').onclick = () => location.reload();
+
+    connect();
+  </script>
+</body>
+
+</html>

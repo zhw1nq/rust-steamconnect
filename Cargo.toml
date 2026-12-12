@@ -1,0 +1,19 @@
+[package]
+name = "rust-steamconnect"
+version = "0.1.0"
+edition = "2021"
+
+[[bin]]
+name = "steam"
+path = "api/steam.rs"
+
+[dependencies]
+vercel_runtime = "1"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "net"] }
+url = "2"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true
