@@ -337,16 +337,19 @@
     }
 
     .map-wrap {
+      position: relative;
       width: 240px;
       flex: 0 0 240px;
-      aspect-ratio: 16/9;
-      align-self: flex-start;
+      min-height: 135px;
+      align-self: stretch;
       border-radius: 8px;
       overflow: hidden;
       background: #333
     }
 
     .map {
+      position: absolute;
+      inset: 0;
       width: 100%;
       height: 100%;
       object-fit: cover;
@@ -394,6 +397,13 @@
       border-radius: 999px;
       color: var(--muted);
       font-size: 13px
+    }
+
+    .chip img {
+      width: 16px;
+      height: 16px;
+      object-fit: contain;
+      display: block
     }
 
     .players-top {
@@ -644,15 +654,19 @@
         </div>
         <div id="i-pl" class="hidden">
           <div class="players-top"><span data-i18n="players">Players</span><span id="i-plt"></span></div>
-          <div class="bar"><div id="i-bar" class="bar-fill"></div></div>
+          <div class="bar">
+            <div id="i-bar" class="bar-fill"></div>
+          </div>
         </div>
         <dl class="meta" id="i-meta"></dl>
       </div>
     </section>
 
     <div class="actions">
-      <button id="launch" class="btn hidden" type="button"><i class="bi bi-play-fill"></i><span data-i18n="btn_launch">Open Steam and join</span></button>
-      <button id="retry" class="btn ghost hidden" type="button"><i class="bi bi-arrow-clockwise"></i><span data-i18n="btn_retry">Try again</span></button>
+      <button id="launch" class="btn hidden" type="button"><i class="bi bi-play-fill"></i><span
+          data-i18n="btn_launch">Open Steam and join</span></button>
+      <button id="retry" class="btn ghost hidden" type="button"><i class="bi bi-arrow-clockwise"></i><span
+          data-i18n="btn_retry">Try again</span></button>
     </div>
   </main>
 
@@ -700,7 +714,7 @@
         dns_failed: 'DNS lookup failed',
         dns_failed_can: 'Make sure the domain is correct and points to the game server, not to a proxy.',
         wait_sub: 'Waiting for your approval to open Steam for {addr}',
-        wait_what: 'Your browser is asking to open Steam. The address resolved to {addr}.',
+        wait_what: 'Your browser is asking to open Steam to join {addr}.',
         wait_can: 'Click “Open Steam” in the browser prompt. Tick “Always allow” to skip this prompt next time.',
         cancel_sub: 'The Steam prompt was not approved',
         cancel_what: 'The browser prompt was cancelled or closed, so Steam did not open.',
@@ -711,8 +725,7 @@
         ok_sub: 'Success. Steam is joining {addr}',
         ok_what: 'Steam accepted the request and is connecting to the server.',
         ok_can: 'Switch to Steam and the game will start. If it did not, click “Open Steam and join”.',
-        players: 'Players', map: 'Map', address: 'Address', server_ip: 'Server IP',
-        resolving_ip: 'Resolving…', unavailable: 'Unavailable', players_chip: '{a}/{b} players',
+        players: 'Players', map: 'Map', address: 'Address', players_chip: '{a}/{b} players',
         err_port: 'Invalid port', err_domain: 'Invalid domain',
         err_noipv4: 'No IPv4 address found for domain', err_dns: 'DNS lookup failed for domain',
         err_timeout: 'DNS lookup timed out'
@@ -742,7 +755,7 @@
         dns_failed: 'Tra cứu DNS thất bại',
         dns_failed_can: 'Hãy chắc chắn tên miền đúng và trỏ tới máy chủ game, không phải proxy.',
         wait_sub: 'Đang chờ bạn cho phép mở Steam tới {addr}',
-        wait_what: 'Trình duyệt đang yêu cầu mở Steam. Địa chỉ đã phân giải thành {addr}.',
+        wait_what: 'Trình duyệt đang yêu cầu mở Steam để tham gia {addr}.',
         wait_can: 'Bấm “Open Steam” (Mở Steam) trong hộp thoại của trình duyệt. Tích “Always allow” (Luôn cho phép) để lần sau không hỏi lại.',
         cancel_sub: 'Bạn chưa cho phép mở Steam',
         cancel_what: 'Hộp thoại của trình duyệt đã bị hủy hoặc đóng nên Steam chưa mở.',
@@ -753,8 +766,7 @@
         ok_sub: 'Thành công. Steam đang tham gia {addr}',
         ok_what: 'Steam đã nhận yêu cầu và đang kết nối tới máy chủ.',
         ok_can: 'Chuyển sang Steam để vào game. Nếu chưa thấy, hãy bấm “Mở Steam và tham gia”.',
-        players: 'Người chơi', map: 'Bản đồ', address: 'Địa chỉ', server_ip: 'IP máy chủ',
-        resolving_ip: 'Đang phân giải…', unavailable: 'Không khả dụng', players_chip: '{a}/{b} người chơi',
+        players: 'Người chơi', map: 'Bản đồ', address: 'Địa chỉ', players_chip: '{a}/{b} người chơi',
         err_port: 'Cổng không hợp lệ', err_domain: 'Tên miền không hợp lệ',
         err_noipv4: 'Không tìm thấy địa chỉ IPv4 cho tên miền', err_dns: 'Tra cứu DNS thất bại cho tên miền',
         err_timeout: 'Tra cứu DNS quá thời gian'
@@ -835,12 +847,24 @@
       $('i-meta').append(dt, dd);
     }
 
-    function addChip(icon, text) {
+    function addChip(icon, text, iconSrc) {
       const s = document.createElement('span');
       s.className = 'chip';
-      const i = document.createElement('i');
-      i.className = 'bi ' + icon;
-      s.append(i, text);
+      const fallback = () => {
+        const i = document.createElement('i');
+        i.className = 'bi ' + icon;
+        return i;
+      };
+      let el;
+      if (iconSrc) {
+        el = document.createElement('img');
+        el.alt = '';
+        el.onerror = () => el.replaceWith(fallback());
+        el.src = iconSrc;
+      } else {
+        el = fallback();
+      }
+      s.append(el, text);
       $('i-sub').append(s);
     }
 
@@ -873,7 +897,7 @@
       }
 
       const hasBar = MANUAL.players != null && MANUAL.max != null && MANUAL.max > 0;
-      if (map) addChip('bi-controller', prettyMap(map));
+      if (map) addChip('bi-controller', prettyMap(map), safeMap ? `/maps/icons/${safeMap}.svg` : '');
       if (!hasBar && (MANUAL.players != null || MANUAL.max != null)) {
         addChip('bi-person-fill', t('players_chip', { a: MANUAL.players ?? '?', b: MANUAL.max ?? '?' }));
       }
@@ -881,7 +905,7 @@
       if (hasBar) {
         const pct = Math.min(100, Math.round(MANUAL.players / MANUAL.max * 100));
         $('i-pl').classList.remove('hidden');
-        $('i-plt').textContent = `${MANUAL.players} / ${MANUAL.max} · ${pct}%`;
+        $('i-plt').textContent = `${MANUAL.players} / ${MANUAL.max}`;
         $('i-bar').style.width = pct + '%';
         $('i-bar').classList.toggle('full', pct >= 100);
       }
@@ -889,7 +913,6 @@
       if (map) addMeta(t('map'), safeMap ? `${prettyMap(map)} (${map})` : map);
       if (DOMAIN) {
         addMeta(t('address'), `${DOMAIN}:${PORT}`);
-        addMeta(t('server_ip'), t('resolving_ip'), 'i-ip');
       }
       if (!$('i-meta').children.length) $('i-meta').classList.add('hidden');
     }
@@ -979,7 +1002,7 @@
 
     function launchSteam(j) {
       if (watcher) watcher.stop();
-      const addr = `${j.ip}:${j.port}`;
+      const addr = `${DOMAIN}:${j.port}`;
       showWaiting(addr);
       watcher = watchLaunch(result => showResult(result, addr));
       location.href = j.url;
@@ -987,6 +1010,7 @@
 
     async function connect() {
       renderServer();
+      $('t1').textContent = '';
       $('ts').textContent = new Date().toISOString().replace('T', ' ').slice(0, 19) + ' UTC';
 
       if (!DOMAIN) {
@@ -1020,14 +1044,13 @@
       } catch (e) {
         j = {};
       }
-      $('t1').textContent = j.client_ip || '—';
-      if ($('i-ip')) $('i-ip').textContent = j.ip ? `${j.ip}:${j.port}` : t('unavailable');
+      $('t1').textContent = '';
       if (!j.ip) {
         setNode(2, 'active', DOMAIN);
         return failStep(2, apiErr(j.error || ''), t('dns_failed_can'));
       }
 
-      setNode(2, 'done', `${DOMAIN} → ${j.ip}`);
+      setNode(2, 'done', DOMAIN);
       setLink(2, 'ok');
       await lineDone(2);
 
