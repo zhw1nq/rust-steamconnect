@@ -1,4 +1,4 @@
-use axum::{Json, Router, extract::RawQuery, http::HeaderMap};
+use axum::{Json, Router, extract::RawQuery, http::HeaderMap, response::Html, routing::get};
 use serde::Serialize;
 use serde_json::Value;
 use std::{
@@ -19,6 +19,7 @@ const DNS_TIMEOUT: Duration = Duration::from_secs(3);
 const CACHE_TTL: Duration = Duration::from_secs(30);
 const CACHE_CAP: usize = 256;
 const FORWARDED_HEADER: &str = "x-forwarded-for";
+const INDEX_HTML: &str = include_str!("../index.html");
 
 type DnsCache = Mutex<HashMap<String, (Ipv4Addr, Instant)>>;
 
@@ -68,7 +69,9 @@ struct Query<'a> {
 async fn main() -> std::io::Result<()> {
     let port = std::env::var("PORT").unwrap_or_else(|_| "3000".to_string());
     let listener = TcpListener::bind(format!("0.0.0.0:{port}")).await?;
-    let app = Router::new().fallback(handler);
+    let app = Router::new()
+        .route("/", get(|| async { Html(INDEX_HTML) }))
+        .route("/api/steam", get(handler));
     axum::serve(listener, app).await
 }
 
