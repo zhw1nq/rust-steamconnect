@@ -1,0 +1,7 @@
+{
+  "functions": {
+    "api/steam.rs": {
+      "runtime": "vercel-rust@<version>"
+    }
+  }
+}
